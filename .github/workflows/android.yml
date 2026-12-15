@@ -24,11 +24,82 @@ jobs:
     name: Build debug APK (Godot 4.3)
     needs: checks
     runs-on: ubuntu-latest
-    container:
-      image: barichello/godot-ci:4.3
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Set up OpenJDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Godot 4.3 and Android export templates
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/godot"
+          mkdir -p "$work"
+
+          curl -fSL -o "$work/godot.zip" \
+            "https://downloads.godotengine.org/?version=4.3&flavor=stable&slug=linux.x86_64.zip&platform=linux.64"
+          unzip -q "$work/godot.zip" -d "$work"
+          binary="$(find "$work" -maxdepth 1 -type f -name 'Godot*' ! -name '*.zip' -print -quit)"
+          mv "$binary" "$work/godot"
+          chmod +x "$work/godot"
+          echo "$work" >> "$GITHUB_PATH"
+          "$work/godot" --version
+
+          curl -fSL -o "$work/templates.tpz" \
+            "https://downloads.godotengine.org/?version=4.3&flavor=stable&slug=export_templates.tpz&platform=templates"
+          unzip -q "$work/templates.tpz" 'templates/android_*' -d "$work/tpz"
+          templates="$HOME/.local/share/godot/export_templates/4.3.stable"
+          mkdir -p "$templates"
+          mv "$work/tpz/templates/"android_* "$templates/"
+          rm -rf "$work/tpz" "$work/templates.tpz"
+          test -f "$templates/android_debug.apk"
+          ls -l "$templates"
+
+      - name: Install Android build-tools
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          (yes | "$sdkmanager" --licenses > /dev/null) || true
+          "$sdkmanager" --install "build-tools;34.0.0" "build-tools;33.0.2"
+          ls "$sdk/build-tools"
+
+      # The debug key is created for this run only and lives in the runner's temp folder.
+      # No key or password goes into the repository or into GitHub secrets.
+      - name: Create debug keystore for this run only
+        run: |
+          set -euo pipefail
+          keystore="$RUNNER_TEMP/debug.keystore"
+          password="$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          keytool -genkeypair -keystore "$keystore" -storepass "$password" \
+            -keypass "$password" -alias androiddebugkey -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug, O=Android, C=US"
+          {
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$keystore"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=$password"
+          } >> "$GITHUB_ENV"
+
+      - name: Write Godot editor settings for Android export
+        run: |
+          set -euo pipefail
+          config="$HOME/.config/godot"
+          mkdir -p "$config"
+          for file in editor_settings-4.tres editor_settings-4.3.tres; do
+            cat > "$config/$file" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          config_version = 5
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          EOF
+          done
 
       - name: Import resources
         run: godot --headless --import
@@ -40,6 +111,7 @@ jobs:
         run: |
           mkdir -p build/android
           godot --headless --export-debug "Android" build/android/5flags-debug.apk
+          test -s build/android/5flags-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

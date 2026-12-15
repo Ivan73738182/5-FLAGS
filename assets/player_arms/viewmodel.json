@@ -1,0 +1,41 @@
+{
+  "units": "meters (Godot units)",
+  "ak": {
+    "position": [
+      0.1662,
+      -0.19,
+      -0.6386
+    ],
+    "rotation_y_deg": 0.0,
+    "scale": 0.87
+  },
+  "arms": {
+    "position": [
+      0.0634,
+      -0.2881,
+      -0.3838
+    ],
+    "rotation_y_deg": 180.0,
+    "scale": 0.5
+  },
+  "grip_in_ak_model": [
+    -0.0071,
+    -0.0574,
+    0.2053
+  ],
+  "handguard_in_ak_model": [
+    -0.0052,
+    0.1092,
+    -0.1469
+  ],
+  "right_hand_in_arms_model": [
+    -0.1932,
+    0.0963,
+    0.1523
+  ],
+  "left_hand_in_arms_model": [
+    0.1254,
+    -0.0579,
+    0.2772
+  ]
+}

@@ -1,0 +1,53 @@
+name: Android debug APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Static checks (Python, no Godot)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate project files
+        run: python3 tools/validate_project.py .
+
+  apk:
+    name: Build debug APK (Godot 4.3)
+    needs: checks
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Import resources
+        run: godot --headless --import
+
+      - name: Headless smoke test
+        run: godot --headless --script res://tools/smoke_test.gd
+
+      - name: Export debug APK
+        run: |
+          mkdir -p build/android
+          godot --headless --export-debug "Android" build/android/5flags-debug.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: 5flags-debug-apk
+          path: build/android/5flags-debug.apk
+          if-no-files-found: error
+
+# Release signing is NOT configured here on purpose. Keys must never live in the repository.
+# When a release key is ready, store its base64 and passwords as GitHub Actions secrets and add
+# a separate job that reads them. Do not paste any key or password into files or commits.

@@ -90,7 +90,7 @@ Workflow (`.github/workflows/android.yml`) состоит из двух зада
 
 ## Проверка без Godot
 
-- `python3 tools/validate_project.py .` — проверяет ссылки `res://`, баланс скобок, использование Events, Sfx, GameSettings и Teams, корневые узлы сцен, заголовки GLB и наличие скиннинга. Нужен только Python 3.
+- `python3 tools/validate_project.py .` — проверяет ссылки `res://`, баланс скобок, использование Events, Sfx, GameSettings и Teams, отсутствие имён автозагрузок в скриптах для `--script`, корневые узлы сцен, заголовки GLB и наличие скиннинга. Нужен только Python 3.
 - `godot --headless --import` и `godot --headless --script res://tools/smoke_test.gd` — импорт и тестовый раунд (Godot 4.3).
 - `godot --headless --export-debug "Android" build/android/5flags-debug.apk` — сборка APK. Нужны Godot 4.3 с шаблонами Android и Android SDK.
 

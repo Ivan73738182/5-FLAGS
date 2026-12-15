@@ -9,7 +9,8 @@ Checks
   5. Sfx.play("<name>") uses a sound that sfx.gd synthesises;
   6. class_name is unique, and every scene's root node type matches its script's base class;
   7. autoloads and the main scene in project.godot exist;
-  8. viewmodel.json parses; every rigged GLB has a glTF 2.0 JSON chunk with a skin.
+  8. viewmodel.json parses; every rigged GLB has a glTF 2.0 JSON chunk with a skin;
+  9. a script that extends SceneTree (run with `godot --script`) never names an autoload directly.
 
 Usage:  python3 -I tools/validate_project.py [project_root]
 Exit code is 1 when any error is found.
@@ -279,6 +280,24 @@ def check_json_and_glb() -> None:
             err(f"{item}: no skin found")
 
 
+# ----------------------------------------------------------------- 9. --script files
+
+def check_script_mode_files() -> None:
+    """A script that extends SceneTree is started with `godot --script`. Godot compiles that file before
+    the autoload singletons are registered, so a bare autoload name in it fails with "Identifier not found".
+    Such a file has to look autoloads up through root.get_node_or_null("<name>") instead."""
+    for path in walk((".gd",)):
+        text = read(path)
+        if not re.search(r"^extends\s+SceneTree\b", text, re.M):
+            continue
+        code = strip_strings_and_comments(text)
+        for name in ("Events", "GameSettings", "Sfx"):
+            for m in re.finditer(rf"\b{name}\b", code):
+                line = code.count("\n", 0, m.start()) + 1
+                err(f"{rel(path)}:{line}: autoload {name} is used by name in a --script file; "
+                    f'use root.get_node_or_null("{name}") instead')
+
+
 def main() -> int:
     known = class_names()
     res_count = check_res_paths()
@@ -287,6 +306,7 @@ def main() -> int:
         gd_count += 1
         check_gdscript_syntax(path)
     check_autoload_usage()
+    check_script_mode_files()
     check_class_references(known)
     check_scenes(known)
     check_project_godot()

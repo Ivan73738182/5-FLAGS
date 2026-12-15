@@ -59,14 +59,21 @@ jobs:
           test -f "$templates/android_debug.apk"
           ls -l "$templates"
 
-      - name: Install Android build-tools
+      # Packages from the Godot 4.3 Android export docs, plus build-tools 33.0.2 for the old default.
+      - name: Install Android SDK packages
         run: |
           set -euo pipefail
           sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
-          (yes | "$sdkmanager" --licenses > /dev/null) || true
-          "$sdkmanager" --install "build-tools;34.0.0" "build-tools;33.0.2"
-          ls "$sdk/build-tools"
+          (yes | "$sdkmanager" --sdk_root="$sdk" --licenses > /dev/null) || true
+          "$sdkmanager" --sdk_root="$sdk" --install \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "build-tools;33.0.2" \
+            "cmake;3.10.2.4988404" \
+            "ndk;23.2.8568313"
+          ls "$sdk/build-tools" "$sdk/platforms"
 
       # The debug key is created for this run only and lives in the runner's temp folder.
       # No key or password goes into the repository or into GitHub secrets.
@@ -110,7 +117,7 @@ jobs:
       - name: Export debug APK
         run: |
           mkdir -p build/android
-          godot --headless --export-debug "Android" build/android/5flags-debug.apk
+          godot --headless --verbose --export-debug "Android" build/android/5flags-debug.apk
           test -s build/android/5flags-debug.apk
 
       - name: Upload APK
